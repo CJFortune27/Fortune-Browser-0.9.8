@@ -464,14 +464,29 @@ mod tests {
         assert!(!result_budget_allows(0, 0, MAX_RESULT_BYTES + 1));
     }
 
-    #[test]
-    fn respuestas_http_comparten_presupuesto_de_concurrencia() {
-        let cancel = AtomicBool::new(false);
-        let mut held = Vec::new();
-        for _ in 0..HTTP_SLOTS { held.push(HttpSlot::wait(&cancel).expect("slot HTTP disponible")); }
-        assert!(HttpSlot::wait(&cancel).is_none());
-        drop(held.pop());
-        assert!(HttpSlot::wait(&cancel).is_some());
+   #[test]
+fn respuestas_http_comparten_presupuesto_de_concurrencia() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let cancel = AtomicBool::new(false);
+    let mut held = Vec::new();
+    for _ in 0..HTTP_SLOTS {
+        held.push(HttpSlot::wait(&cancel).expect("slot HTTP disponible"));
+    }
+
+    // Si HttpSlot::wait bloquea hasta cancelar, este hilo evita el cuelgue en CI.
+    thread::scope(|s| {
+        let handle = s.spawn(|| HttpSlot::wait(&cancel));
+        thread::sleep(Duration::from_millis(200));
+        cancel.store(true, Ordering::SeqCst);
+        let res = handle.join().expect("hilo de espera");
+        assert!(res.is_none());
+    });
+
+    cancel.store(false, Ordering::SeqCst);
+    drop(held.pop());
+    assert!(HttpSlot::wait(&cancel).is_some());
+}
     }
 
     #[test]
