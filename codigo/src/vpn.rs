@@ -486,7 +486,9 @@ mod tests {
         let addresses = value["endpoints"][0]["address"].as_array().unwrap();
         assert_eq!(addresses.len(), 2);
         assert_eq!(value["endpoints"][0]["peers"][0]["allowed_ips"].as_array().unwrap().len(), 2);
-        assert_eq!(value["dns"]["servers"].as_array().unwrap().len(), 2);
+        let servers = value["dns"]["servers"].as_array().unwrap();
+        assert!(servers.iter().any(|server| server["tag"] == "tunnel4" && server["server"] == "1.1.1.1"));
+        assert!(servers.iter().any(|server| server["tag"] == "tunnel6" && server["server"] == "2606:4700:4700::1111"));
     }
 
     #[test]
