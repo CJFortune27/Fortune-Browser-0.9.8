@@ -21,6 +21,7 @@ const BAR: f64 = 78.0;
 const EXPANDED_BAR: f64 = 300.0;
 const NEW_TAB_URL: &str = "fortune://newtab";
 const MAX_WALLPAPER_DATA_URL: usize = 6 * 1024 * 1024;
+const PROTON_EXTENSION_ID: &str = "jplgfhpmjnbigmhklmmbgecoobifkmpa";
 
 #[derive(Clone)]
 struct Preferences {
@@ -485,7 +486,6 @@ fn reorder_tabs(tabs: &mut Vec<Tab>, current: &mut usize, from_id: u32, target_i
 
 mod media;
 mod proxy;
-mod vpn;
 mod wa;
 mod rules;
 mod win;
@@ -1185,15 +1185,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let ui_proxy = events.create_proxy();
     let profile_avatar_path = data_dir.join("profile-avatar.webp");
     let profile_avatars_dir = data_dir.join("profiles");
+    let extension_dir = std::env::current_exe().ok()
+        .and_then(|path| path.parent().map(|dir| dir.join("extensions")))
+        .unwrap_or_else(|| PathBuf::from("extensions"));
+    let proton_extension_available = extension_dir.join("proton").join("manifest.json").is_file();
+
+    // Proxy local reservado al relé nativo de WhatsApp Rust. Chromium queda libre
+    // para que la extensión oficial Proton pueda controlar chrome.proxy.
     let local = proxy::start()?;
-    let args = format!("--disable-features=msWebOOUI,msPdfOOUI --proxy-server=http://127.0.0.1:{local} --disable-quic --force-webrtc-ip-handling-policy=disable_non_proxied_udp");
-    let tab_args = args.clone();
+    let args = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-quic --force-webrtc-ip-handling-policy=disable_non_proxied_udp";
+    let tab_args = args.to_string();
     wa::PROXY.store(local, std::sync::atomic::Ordering::SeqCst);
-    let vpn_proxy = ui_proxy.clone();
-    let vpn_cmd = vpn::controller(data_dir.clone(), move |js| { let _ = vpn_proxy.send_event(Msg::Wa(js)); });
     let wa_proxy = ui_proxy.clone();
     let wa_cmd = wa::relay(data_dir.join("wa-tmp"), move |js| { let _ = wa_proxy.send_event(Msg::Wa(js)); });
-    let bar = WebViewBuilder::new_with_web_context(&mut context)
+    let mut bar_builder = WebViewBuilder::new_with_web_context(&mut context)
         .with_bounds(top)
         .with_custom_protocol("fortune".into(), move |_, request| {
             let dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("wa"))).unwrap_or_default();
@@ -1218,10 +1223,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 .body(std::borrow::Cow::from(body)).unwrap()
         })
         .with_url("fortune://localhost/")
-        .with_additional_browser_args(&args)
+        .with_additional_browser_args(args)
+        .with_browser_extensions_enabled(true);
+    if proton_extension_available {
+        bar_builder = bar_builder.with_extensions_path(extension_dir.clone());
+    }
+    let bar = bar_builder
         .with_ipc_handler(move |request| {
             let body = request.into_body();
-            if let Some(cmd) = body.strip_prefix("vpn ") { vpn_cmd(cmd); } else if let Some(cmd) = body.strip_prefix("wa ") { wa_cmd(cmd); } else { let _ = ui_proxy.send_event(Msg::Ui(body)); }
+            if let Some(cmd) = body.strip_prefix("wa ") { wa_cmd(cmd); }
+            else { let _ = ui_proxy.send_event(Msg::Ui(body)); }
         })
         .build_as_child(&window)?;
     win::attach(&bar, win::BAR_ID, events.create_proxy())?;
@@ -1256,6 +1267,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let is_new_tab = url == NEW_TAB_URL;
         let mut builder = WebViewBuilder::new_with_web_context(&mut context)
             .with_additional_browser_args(&tab_args)
+            .with_browser_extensions_enabled(true)
             .with_bounds(area)
             .with_hotkeys_zoom(true);
         if is_new_tab {
@@ -1347,7 +1359,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         match event {
             Event::LoopDestroyed => {
                 windows.clear();
-                vpn::shutdown();
                 return;
             }
             Event::NewEvents(StartCause::ResumeTimeReached { .. }) => {
@@ -1374,7 +1385,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
                 windows.clear();
-                vpn::shutdown();
                 *control_flow = ControlFlow::Exit;
                 return;
             }
@@ -1498,6 +1508,23 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
                     match command {
                         "exitfs" => { let _ = native_proxy.send_event(Msg::ExitFullscreen); }
+                        "proton-open" => {
+                            if !proton_extension_available {
+                                let _ = bar.evaluate_script("window.protonUnavailable()");
+                                return;
+                            }
+                            let url = format!("chrome-extension://{PROTON_EXTENSION_ID}/popup.html");
+                            let environment = unsafe {
+                                bar.webview().cast::<ICoreWebView2_2>().and_then(|core| core.Environment())
+                            };
+                            match environment {
+                                Ok(environment) => windows.open_extension_popup(
+                                    &url, &environment, target, &window, tabs[current].id, &proxy
+                                ),
+                                Err(_) => { let _ = bar.evaluate_script("window.protonUnavailable()"); }
+                            }
+                            return;
+                        }
                         "suggest" => {
                             let request = serde_json::from_str::<serde_json::Value>(argument).unwrap_or(serde_json::Value::Null);
                             let request_id = request.get("id").and_then(serde_json::Value::as_u64).unwrap_or(0);
@@ -2097,4 +2124,22 @@ mod stabilization_tests {
         assert_eq!(tabs.iter().map(|tab| tab.id).collect::<Vec<_>>(), vec![1, 2, 0]);
         assert_eq!(tabs[current].id, 0);
     }
+    #[test]
+    fn dragging_first_tab_to_end_keeps_active_view_identity() {
+        let mut tabs = vec![tab(0), tab(1), tab(2), tab(3)];
+        let mut current = 2usize;
+        assert!(reorder_tabs(&mut tabs, &mut current, 0, 3, true));
+        assert_eq!(tabs.iter().map(|tab| tab.id).collect::<Vec<_>>(), vec![1, 2, 3, 0]);
+        assert_eq!(tabs[current].id, 2);
+    }
+
+    #[test]
+    fn dragging_last_tab_before_first_keeps_active_view_identity() {
+        let mut tabs = vec![tab(0), tab(1), tab(2)];
+        let mut current = 1usize;
+        assert!(reorder_tabs(&mut tabs, &mut current, 2, 0, false));
+        assert_eq!(tabs.iter().map(|tab| tab.id).collect::<Vec<_>>(), vec![2, 0, 1]);
+        assert_eq!(tabs[current].id, 1);
+    }
+
 }
