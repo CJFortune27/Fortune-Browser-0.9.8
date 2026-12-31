@@ -144,7 +144,7 @@ body.loading::after{content:"";position:fixed;z-index:1001;top:0;left:0;height:2
     <span id="lock">●</span>
     <div id="addressWrap"><input id="address" placeholder="Buscar o escribir dirección" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="addressSuggestions"><div id="addressSuggestions" hidden role="listbox" aria-label="Sugerencias"></div></div>
     <button class="icon-button" onclick="s('panel downloads')" title="Gestor de descargas">⬇</button>
-    <button class="icon-button" id="vpnBtn" title="VPN desactivada" onclick="s('panel','vpn');ipc.postMessage('vpn status')">VPN</button>
+    <button class="icon-button" id="vpnBtn" title="Abrir Proton VPN" onclick="s('panel','vpn')">VPN</button>
     <button class="icon-button" onclick="waToggle()" title="WhatsApp"><svg width="17" height="17" fill="#25D366" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg><span id="waBadge"></span></button>
     <button id="shieldButton" onclick="s('panel shield')" title="Ver actividad del bloqueador">🛡 <span id="shieldMini">0</span></button>
   </div>
@@ -275,16 +275,10 @@ body.loading::after{content:"";position:fixed;z-index:1001;top:0;left:0;height:2
       <div class="settings-note">El fondo se muestra en las nuevas pestañas. Se aceptan PNG, JPG y WebP de hasta 4 MB. El icono cambia la ventana y la barra de tareas; el icono incrustado dentro del archivo EXE solo cambia al recompilar. Los cambios se guardan automáticamente.</div>
     </section>
     <section id="vpnPanel" class="panel hidden">
-      <div class="panel-head"><div><div class="panel-title">VPN de Fortune</div><div class="subtle">Solo este navegador</div></div><button class="close-panel" onclick="s('panel')">×</button></div>
-      <p id="vpnText">Desactivada</p>
-      <div class="panel-actions"><button id="vpnSwitch">Activar WARP gratis</button><button class="secondary" onclick="vpnFile.click()">Usar otro .conf</button><input id="vpnFile" type="file" accept=".conf" hidden></div>
-      <div id="vpnFirstUse" class="vpn-first-use" hidden role="dialog" aria-modal="true" aria-labelledby="vpnFirstTitle">
-        <b id="vpnFirstTitle">Activar Cloudflare WARP</b>
-        <p>Fortune creará una identidad WireGuard independiente para este usuario de Windows. La clave privada se guardará cifrada localmente; no se comparte con otros usuarios ni se incluye en el instalador.</p>
-        <p>WARP cifra la conexión hasta la red de Cloudflare, pero no proporciona anonimato ni permite elegir un país. La salida utiliza normalmente el punto de presencia más cercano disponible.</p>
-        <div class="panel-actions"><button class="primary" id="vpnAccept">Aceptar y conectar</button><button class="secondary" id="vpnCancel">Cancelar</button></div>
-        <a href="https://www.cloudflare.com/application/terms/" target="_blank" rel="noreferrer">Condiciones de Cloudflare</a>
-      </div>
+      <div class="panel-head"><div><div class="panel-title">Proton VPN</div><div class="subtle">Extensión oficial integrada</div></div><button class="close-panel" onclick="s('panel')">×</button></div>
+      <p>La extensión oficial de Proton VPN se instala junto con Fortune Browser y utiliza el perfil de este navegador. Inicia sesión con tu cuenta Proton para conectarte.</p>
+      <div class="panel-actions"><button class="primary" onclick="ipc.postMessage('proton')">Abrir Proton VPN</button></div>
+      <div class="settings-note">La protección VPN se aplica al tráfico web gestionado por WebView2. Las conexiones de módulos externos de Fortune no pasan por la extensión.</div>
     </section>
     <section id="downloadsPanel" class="panel hidden">
       <div class="panel-head">
@@ -898,8 +892,7 @@ body.fs #wa,body.fs #waImageViewer{top:0}
 html.theming *{transition:background-color .25s ease,color .25s ease,border-color .25s ease!important}
 @media(prefers-reduced-motion:reduce){html.theming *{transition:none!important}}
 </style>
-<style>.vpn-first-use{padding:10px;margin-top:9px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);font-size:11px}.vpn-first-use p{line-height:1.45;color:var(--muted)}.vpn-first-use a{font-size:10px;color:var(--accent2)}#vpnBtn{font:700 10px sans-serif;width:auto;padding:0 7px;opacity:.6}#vpnBtn.connected{opacity:1;background:#1f7a4d;color:#fff}#vpnBtn.connecting{opacity:1;background:#8a6d1f;color:#fff}#vpnBtn.error{opacity:1;background:#9b2c3a;color:#fff}
-#waPermBox{position:fixed;left:8px;top:122px;z-index:60;padding:10px;background:var(--surface2);border:1px solid var(--line);border-radius:10px;display:grid;gap:6px}#waPermBox[hidden]{display:none}</style>
+
 <div id="waPermBox" hidden><b>Permisos de WhatsApp</b>
 <div>Micrófono <button data-p="microphone allow">Permitir</button> <button data-p="microphone deny">Bloquear</button></div>
 <div>Avisos <button data-p="notifications allow">Permitir</button> <button data-p="notifications deny">Bloquear</button></div><small id="waPermMsg"></small></div>
@@ -907,22 +900,7 @@ html.theming *{transition:background-color .25s ease,color .25s ease,border-colo
 waPerm.onclick=()=>waPermBox.hidden=!waPermBox.hidden;
 for(const b of waPermBox.querySelectorAll('button'))b.onclick=()=>{s('permission-internal',b.dataset.p);waPermMsg.textContent='Guardado. Vuelve a pulsar 🎤.'};
 new MutationObserver(()=>{if(document.getElementById('wa').hidden)waPermBox.hidden=true}).observe(document.getElementById('wa'),{attributes:true});
-let vpnState='off',vpnHasProfile=false;
-function setVpn(v){vpnState=v.state;vpnHasProfile=!!v.profile;vpnBtn.className='icon-button '+v.state;const names={off:'Desactivada',connecting:'Conectando…',connected:'Protegido',disconnecting:'Desconectando…',error:'Conexión fallida · tráfico bloqueado'};
-  vpnBtn.title='VPN: '+names[v.state];
-  const firstUse=v.state==='off'&&!vpnHasProfile?' · Fortune configurará WARP automáticamente; no necesitas importar un .conf':'';
-  vpnText.textContent=names[v.state]+(v.ip?' · IP '+v.ip+' · '+v.server:'')+(v.error?' · '+v.error:'')+firstUse;
-  vpnSwitch.textContent=v.state==='off'?(vpnHasProfile?'Conectar':'Activar WARP gratis'):(v.state==='error'?'Desconectar y recuperar Internet':'Desactivar');
-  vpnSwitch.disabled=v.state==='connecting'||v.state==='disconnecting';}
-function vpnKeep(){}
-vpnSwitch.onclick=()=>{
-  if(vpnState!=='off'){ipc.postMessage('vpn disconnect');return;}
-  if(!vpnHasProfile){document.getElementById('vpnFirstUse').hidden=false;document.getElementById('vpnAccept').focus();return;}
-  ipc.postMessage('vpn connect');
-};
-document.getElementById('vpnAccept').onclick=()=>{document.getElementById('vpnFirstUse').hidden=true;ipc.postMessage('vpn connect')};
-document.getElementById('vpnCancel').onclick=()=>{document.getElementById('vpnFirstUse').hidden=true};
-vpnFile.onchange=async()=>{const f=vpnFile.files[0];if(f&&f.size<8192)ipc.postMessage('vpn import '+await f.text());vpnFile.value=''};
+
 </script>
 <style>.busy::before{animation-delay:var(--sd,0ms)}html.noanim *,html.noanim *::before,html.noanim *::after{animation:none!important;transition:none!important}</style>
 <script>
