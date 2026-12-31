@@ -1,0 +1,8 @@
+Aprovisionador por dispositivo: wgcf v2.3.1
+Repositorio: https://github.com/ViRb3/wgcf
+Modulo Go: github.com/ViRb3/wgcf/v2@v2.3.1
+Licencia: MIT. El texto de licencia se conserva en LICENSE.
+
+wgcf es una herramienta comunitaria no oficial para registrar una identidad WARP y generar un perfil WireGuard. No es un producto de Cloudflare ni está avalado por Cloudflare. Fortune lo ejecuta solo en la primera activación de cada perfil local de Windows. El registro requiere Internet y puede ser limitado o fallar según disponibilidad, cambios del servicio o restricciones regionales.
+
+No incluir perfiles WireGuard personales ni claves privadas compartidas en la distribución. Cada instalación debe generar y conservar su propia identidad. El perfil generado se cifra localmente con Windows DPAPI.

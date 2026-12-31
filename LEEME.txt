@@ -1,0 +1,23 @@
+FORTUNE BROWSER 0.9.8 — PAQUETE PORTÁTIL
+
+INICIO
+1. Extrae todo el ZIP en una carpeta local.
+2. Ejecuta FortuneBrowser.exe.
+3. No separes WebView2Loader.dll, sing-box, wgcf, wa ni lists del ejecutable.
+4. La VPN WARP crea una identidad propia la primera vez que se activa; no necesitas importar un .conf.
+
+DATOS Y PERFILES
+- Los datos persistentes siguen en %LOCALAPPDATA%\Fortune.
+- El perfil WebView2 sigue en %LOCALAPPDATA%\Fortune\perfil.
+- Los perfiles locales personalizan nombre, fotografía y bienvenida; comparten cookies, historial, marcadores y sesión de WhatsApp. No son perfiles aislados.
+- Las versiones anteriores se migran sin borrar cookies ni la sesión de WhatsApp.
+- vpn.bin está protegido con DPAPI para el usuario actual de Windows; no copies ese archivo a otro equipo o usuario.
+
+COMPILAR
+- Windows x64 con Node.js 22, Go y Rust/MSVC: ejecuta build-release.bat.
+- Alternativamente, sube el proyecto a GitHub y descarga el artefacto FortuneBrowser-0.9.8-Windows-x64 desde Actions.
+- Consulta README-0.9.8-CLAUDE.md para los detalles técnicos y pruebas.
+
+DIAGNÓSTICO
+Si Fortune no inicia, revisa %LOCALAPPDATA%\Fortune\startup.log.
+No compartas vpn.bin, perfiles .conf ni claves privadas.
