@@ -1373,7 +1373,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
                 windows.clear();
-                vpn::shutdown();
                 *control_flow = ControlFlow::Exit;
                 return;
             }
