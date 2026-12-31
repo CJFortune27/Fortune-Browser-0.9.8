@@ -1,4 +1,4 @@
-//! Proxy local estable. 0 = directo, puerto = hacia sing-box. Si sing-box muere, todo falla (fail-closed).
+//! Proxy HTTP local para las vistas WebView2 y el relé de red de Fortune.
 use std::{
     collections::BTreeMap,
     io::{Read, Write},
