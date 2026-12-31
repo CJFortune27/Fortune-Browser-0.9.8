@@ -1257,7 +1257,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let mut builder = WebViewBuilder::new_with_web_context(&mut context)
             .with_additional_browser_args(&tab_args)
             .with_bounds(area)
-            .with_hotkeys_zoom(true);
+            .with_hotkeys_zoom(true)
+            // Todas las vistas comparten el mismo WebContext/perfil que la barra.
+            // WebView2 exige que AreBrowserExtensionsEnabled tenga el mismo valor
+            // para cada vista que reutiliza ese directorio de datos.
+            .with_browser_extensions_enabled(true);
         if is_new_tab {
             let html = build_new_tab_html(&shared_preferences.borrow());
             builder = builder.with_html(html);
