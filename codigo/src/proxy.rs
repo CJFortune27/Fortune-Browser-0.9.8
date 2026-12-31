@@ -186,13 +186,17 @@ mod tests {
 
     fn wait_active_zero(timeout: Duration) {
         let start = Instant::now();
-        while start.elapsed() < timeout {
-            if ACTIVE.load(SeqCst) == 0 {
-                return;
-            }
-            thread::sleep(Duration::from_millis(15));
+        let mut active = ACTIVE.load(SeqCst);
+
+        while active != 0 && start.elapsed() < timeout {
+            thread::sleep(Duration::from_millis(20));
+            active = ACTIVE.load(SeqCst);
         }
-        assert_eq!(ACTIVE.load(SeqCst), 0);
+
+        assert_eq!(
+            active, 0,
+            "quedaron {active} conexiones activas después de esperar {timeout:?}"
+        );
     }
 
     #[test]
