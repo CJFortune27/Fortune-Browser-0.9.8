@@ -485,7 +485,6 @@ fn reorder_tabs(tabs: &mut Vec<Tab>, current: &mut usize, from_id: u32, target_i
 
 mod media;
 mod proxy;
-mod vpn;
 mod wa;
 mod rules;
 mod win;
@@ -1189,10 +1188,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let args = format!("--disable-features=msWebOOUI,msPdfOOUI --proxy-server=http://127.0.0.1:{local} --disable-quic --force-webrtc-ip-handling-policy=disable_non_proxied_udp");
     let tab_args = args.clone();
     wa::PROXY.store(local, std::sync::atomic::Ordering::SeqCst);
-    let vpn_proxy = ui_proxy.clone();
-    let vpn_cmd = vpn::controller(data_dir.clone(), move |js| { let _ = vpn_proxy.send_event(Msg::Wa(js)); });
     let wa_proxy = ui_proxy.clone();
     let wa_cmd = wa::relay(data_dir.join("wa-tmp"), move |js| { let _ = wa_proxy.send_event(Msg::Wa(js)); });
+    let extensions_dir = std::env::current_exe()?.parent().ok_or("No se pudo resolver la carpeta de Fortune")?.join("extensions");
     let bar = WebViewBuilder::new_with_web_context(&mut context)
         .with_bounds(top)
         .with_custom_protocol("fortune".into(), move |_, request| {
@@ -1219,9 +1217,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         })
         .with_url("fortune://localhost/")
         .with_additional_browser_args(&args)
+        .with_browser_extensions_enabled(true)
+        .with_extensions_path(extensions_dir)
         .with_ipc_handler(move |request| {
             let body = request.into_body();
-            if let Some(cmd) = body.strip_prefix("vpn ") { vpn_cmd(cmd); } else if let Some(cmd) = body.strip_prefix("wa ") { wa_cmd(cmd); } else { let _ = ui_proxy.send_event(Msg::Ui(body)); }
+            if let Some(cmd) = body.strip_prefix("wa ") { wa_cmd(cmd); } else { let _ = ui_proxy.send_event(Msg::Ui(body)); }
         })
         .build_as_child(&window)?;
     win::attach(&bar, win::BAR_ID, events.create_proxy())?;
@@ -1347,7 +1347,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         match event {
             Event::LoopDestroyed => {
                 windows.clear();
-                vpn::shutdown();
                 return;
             }
             Event::NewEvents(StartCause::ResumeTimeReached { .. }) => {
@@ -1497,6 +1496,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     let current_url = tabs[current].url.clone();
 
                     match command {
+                        "proton" => { let _ = native_proxy.send_event(Msg::Open("chrome-extension://jplgfhpmjnbigmhklmmbgecoobifkmpa/popup.html".into())); }
                         "exitfs" => { let _ = native_proxy.send_event(Msg::ExitFullscreen); }
                         "suggest" => {
                             let request = serde_json::from_str::<serde_json::Value>(argument).unwrap_or(serde_json::Value::Null);
