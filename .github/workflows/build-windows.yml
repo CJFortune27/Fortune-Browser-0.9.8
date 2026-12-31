@@ -1,0 +1,122 @@
+name: Build Fortune Browser for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fortune-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: codigo/web/package-lock.json
+
+      - name: Install Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Install JavaScript dependencies
+        working-directory: codigo/web
+        run: npm ci
+
+      - name: Build WhatsApp bundle from source
+        working-directory: codigo/web
+        run: npm run build
+
+      - name: Test WhatsApp JavaScript and generated bundle
+        working-directory: codigo/web
+        run: npm test
+
+      - name: Build per-user WARP provisioner
+        shell: pwsh
+        run: |
+          go install github.com/ViRb3/wgcf/v2@v2.3.1
+          New-Item -ItemType Directory -Force -Path wgcf | Out-Null
+          Copy-Item "$(go env GOPATH)/bin/wgcf.exe" "wgcf/wgcf.exe" -Force
+          if (-not (Test-Path "wgcf/wgcf.exe")) { throw 'wgcf.exe no fue generado.' }
+
+      - name: Install stable Rust for MSVC
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: codigo -> target
+
+      - name: Format Rust sources
+        working-directory: codigo
+        run: cargo fmt --all
+
+      - name: Test platform-independent host modules
+        working-directory: codigo/host-tests
+        run: cargo test --locked
+
+      - name: Test Windows application
+        working-directory: codigo
+        run: cargo test --locked
+
+      - name: Build Windows x64 release
+        working-directory: codigo
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+
+      - name: Assemble portable package
+        shell: pwsh
+        run: |
+          $package = Join-Path $PWD 'FortuneBrowser-win64'
+          if (Test-Path $package) { Remove-Item $package -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
+
+          $exe = 'codigo/target/x86_64-pc-windows-msvc/release/fortune-browser.exe'
+          if (-not (Test-Path $exe)) { throw "No se encontró el ejecutable compilado: $exe" }
+          if ((Get-Item $exe).Length -lt 1MB) { throw 'El ejecutable compilado parece incompleto.' }
+
+          Copy-Item $exe (Join-Path $package 'FortuneBrowser.exe')
+          Copy-Item 'WebView2Loader.dll' $package
+          if (Test-Path 'sing-box') {
+            Copy-Item 'sing-box' $package -Recurse
+          } else {
+            New-Item -ItemType Directory -Force -Path (Join-Path $package 'sing-box') | Out-Null
+            Write-Warning 'Carpeta sing-box no presente en el repo; agréguela manualmente al paquete final.'
+          }
+          Copy-Item 'wgcf' $package -Recurse
+          Copy-Item 'wa' $package -Recurse
+          Copy-Item 'lists' $package -Recurse
+          if (Test-Path 'LEEME.txt') { Copy-Item 'LEEME.txt' $package }
+
+          foreach ($required in @('FortuneBrowser.exe','WebView2Loader.dll','wgcf/wgcf.exe','wa/wa.js','wa/wa.wasm','lists/easylist.txt')) {
+            if (-not (Test-Path (Join-Path $package $required))) { throw "Falta recurso obligatorio: $required" }
+          }
+          if (-not (Test-Path (Join-Path $package 'sing-box/sing-box.exe'))) {
+            Write-Warning 'sing-box/sing-box.exe no está incluido en este artefacto; añádelo antes de probar la VPN.'
+          }
+          Compress-Archive -Path (Join-Path $package '*') -DestinationPath 'FortuneBrowser-Windows-x64.zip' -Force
+
+      - name: Upload portable Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: FortuneBrowser-0.9.8-Windows-x64
+          path: FortuneBrowser-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
