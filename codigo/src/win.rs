@@ -240,6 +240,57 @@ impl Windows {
         }
     }
 
+
+    /// Abre el popup oficial de Proton en una ventana nativa que comparte el perfil WebView2.
+    /// Si ya está abierto, lo enfoca en lugar de crear una copia.
+    pub fn open_extension_popup(
+        &mut self,
+        url: &str,
+        env: &ICoreWebView2Environment,
+        target: &EventLoopWindowTarget<Msg>,
+        main: &Window,
+        root: u32,
+        proxy: &EventLoopProxy<Msg>,
+    ) {
+        for popup in &self.popups {
+            let core = popup.view.webview();
+            let source = unsafe { text(|value| core.Source(value)) };
+            if source == url {
+                popup.window.set_focus();
+                let _ = popup.view.focus();
+                return;
+            }
+        }
+        if self.popups.len() >= MAX_POPUPS { return; }
+
+        let Ok(window) = WindowBuilder::new()
+            .with_title("Proton VPN · Fortune Browser")
+            .with_inner_size(LogicalSize::new(390.0, 640.0))
+            .with_owner_window(main.hwnd())
+            .build(target) else { return };
+        style_native_window(&window);
+        if let Ok(at) = main.outer_position() {
+            let outer = main.outer_size();
+            let inner = window.outer_size();
+            window.set_outer_position(PhysicalPosition::new(
+                at.x + (outer.width as i32 - inner.width as i32) / 2,
+                at.y + ((outer.height as i32 - inner.height as i32) / 2).max(0),
+            ));
+        }
+
+        let Ok(view) = WebViewBuilder::new()
+            .with_environment(env.clone())
+            .with_browser_extensions_enabled(true)
+            .with_url(url)
+            .build(&window) else { return };
+        self.count += 1;
+        let id = FIRST_POPUP + self.count;
+        if attach(&view, id, proxy.clone()).is_err() { return; }
+        window.set_focus();
+        let _ = view.focus();
+        self.popups.push(Popup { id, root, view, window });
+    }
+
     pub fn close(&mut self, id: u32, main: &Window) {
         let before = self.popups.len();
         self.popups.retain(|p| p.id != id);
