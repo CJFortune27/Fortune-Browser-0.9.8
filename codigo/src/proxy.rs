@@ -47,9 +47,12 @@ impl Drop for Slot {
 
 /// Cambia la ruta y corta lo abierto para que nada siga por la anterior.
 pub fn route(port: u16) {
-    let mut open = OPEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    ROUTE.store(port, SeqCst);
-    for s in std::mem::take(&mut *open).into_values() {
+    let drained: Vec<TcpStream> = {
+        let mut open = OPEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        ROUTE.store(port, SeqCst);
+        std::mem::take(&mut *open).into_values().collect()
+    };
+    for s in drained {
         let _ = s.shutdown(Shutdown::Both);
     }
 }
@@ -68,7 +71,7 @@ pub fn start() -> std::io::Result<u16> {
                 .stack_size(128 * 1024)
                 .spawn(move || {
                     let _slot = slot;
-                    serve(c)
+                    let _ = serve(c);
                 });
         }
     });
@@ -96,6 +99,7 @@ fn serve(mut client: TcpStream) -> Option<()> {
     let end = loop {
         let n = client.read(&mut buf).ok()?;
         if n == 0 || head.len() > 65536 {
+            let _ = client.shutdown(Shutdown::Both);
             return None;
         }
         head.extend_from_slice(&buf[..n]);
@@ -107,6 +111,7 @@ fn serve(mut client: TcpStream) -> Option<()> {
         let _ = client.write_all(
             b"HTTP/1.1 502 VPN connection unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
         );
+        let _ = client.shutdown(Shutdown::Both);
         return None;
     }
     let server = if via != 0 {
@@ -158,13 +163,16 @@ fn serve(mut client: TcpStream) -> Option<()> {
         .stack_size(128 * 1024)
         .spawn(move || {
             let _ = std::io::copy(&mut a, &mut b);
+            let _ = a.shutdown(Shutdown::Both);
             let _ = b.shutdown(Shutdown::Both);
         })
         .ok()?;
     let mut server = server;
     let _ = std::io::copy(&mut client, &mut server);
+    let _ = client.shutdown(Shutdown::Both);
     let _ = server.shutdown(Shutdown::Both);
-    down.join().ok()
+    let _ = down.join();
+    Some(())
 }
 
 #[cfg(test)]
@@ -246,6 +254,7 @@ mod tests {
             Err(e) => panic!("error inesperado en read: {e}"),
         };
         assert_eq!(n, 0);
+        drop(last);
 
         wait_open(0, Duration::from_secs(10));
         wait_active_zero(Duration::from_secs(10));
