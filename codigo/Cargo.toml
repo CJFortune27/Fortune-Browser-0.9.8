@@ -1,6 +1,6 @@
 [package]
 name = "fortune-browser"
-version = "0.9.8"
+version = "0.9.9"
 edition = "2021"
 [dependencies]
 adblock = { version = "0.14", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "single-thread"] }
