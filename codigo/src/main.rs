@@ -1532,9 +1532,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             if proton_popup.is_none() {
                                 // La barra ya creó el entorno con extensiones habilitadas.
                                 // Compartirlo evita otra sesión y conserva el login de Proton.
+                                let popup_open_proxy = proxy.clone();
                                 match WebViewBuilder::new()
                                     .with_environment(bar.environment())
+                                    .with_browser_extensions_enabled(true)
                                     .with_bounds(bounds)
+                                    .with_new_window_req_handler(move |url, _features| {
+                                        let _ = popup_open_proxy.send_event(Msg::Open(url));
+                                        wry::NewWindowResponse::Deny
+                                    })
                                     .build_as_child(&window)
                                 {
                                     Ok(view) => {
