@@ -23,17 +23,33 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Checkout official Proton VPN extension
+        uses: actions/checkout@v4
+        with:
+          repository: ProtonVPN/proton-vpn-browser-extension
+          ref: f0399240263d523b9829b153332a92422b6869c8
+          path: proton-vpn-source
+
       - name: Install Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: codigo/web/package-lock.json
+          cache-dependency-path: |
+            codigo/web/package-lock.json
+            proton-vpn-source/pnpm-lock.yaml
 
-      - name: Install Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: stable
+      - name: Install pnpm
+        shell: pwsh
+        run: |
+          corepack enable
+          corepack prepare pnpm@12.29.0 --activate
+
+      - name: Build official Proton VPN browser extension
+        working-directory: proton-vpn-source
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
 
       - name: Install JavaScript dependencies
         working-directory: codigo/web
@@ -46,14 +62,6 @@ jobs:
       - name: Test WhatsApp JavaScript and generated bundle
         working-directory: codigo/web
         run: npm test
-
-      - name: Build per-user WARP provisioner
-        shell: pwsh
-        run: |
-          go install github.com/ViRb3/wgcf/v2@v2.3.1
-          New-Item -ItemType Directory -Force -Path wgcf | Out-Null
-          Copy-Item "$(go env GOPATH)/bin/wgcf.exe" "wgcf/wgcf.exe" -Force
-          if (-not (Test-Path "wgcf/wgcf.exe")) { throw 'wgcf.exe no fue generado.' }
 
       - name: Install stable Rust for MSVC
         uses: dtolnay/rust-toolchain@stable
@@ -94,29 +102,23 @@ jobs:
 
           Copy-Item $exe (Join-Path $package 'FortuneBrowser.exe')
           Copy-Item 'WebView2Loader.dll' $package
-          if (Test-Path 'sing-box') {
-            Copy-Item 'sing-box' $package -Recurse
-          } else {
-            New-Item -ItemType Directory -Force -Path (Join-Path $package 'sing-box') | Out-Null
-            Write-Warning 'Carpeta sing-box no presente en el repo; agréguela manualmente al paquete final.'
-          }
-          Copy-Item 'wgcf' $package -Recurse
+          $extensions = Join-Path $package 'extensions/proton'
+          New-Item -ItemType Directory -Force -Path $extensions | Out-Null
+          Copy-Item 'proton-vpn-source/distribution/*' $extensions -Recurse -Force
+          if (-not (Test-Path (Join-Path $extensions 'manifest.json'))) { throw 'No se generó la extensión Proton VPN.' }
           Copy-Item 'wa' $package -Recurse
           Copy-Item 'lists' $package -Recurse
           if (Test-Path 'LEEME.txt') { Copy-Item 'LEEME.txt' $package }
 
-          foreach ($required in @('FortuneBrowser.exe','WebView2Loader.dll','wgcf/wgcf.exe','wa/wa.js','wa/wa.wasm','lists/easylist.txt')) {
+          foreach ($required in @('FortuneBrowser.exe','WebView2Loader.dll','extensions/proton/manifest.json','wa/wa.js','wa/wa.wasm','lists/easylist.txt')) {
             if (-not (Test-Path (Join-Path $package $required))) { throw "Falta recurso obligatorio: $required" }
-          }
-          if (-not (Test-Path (Join-Path $package 'sing-box/sing-box.exe'))) {
-            Write-Warning 'sing-box/sing-box.exe no está incluido en este artefacto; añádelo antes de probar la VPN.'
           }
           Compress-Archive -Path (Join-Path $package '*') -DestinationPath 'FortuneBrowser-Windows-x64.zip' -Force
 
       - name: Upload portable Windows package
         uses: actions/upload-artifact@v4
         with:
-          name: FortuneBrowser-0.9.8-Windows-x64
+          name: FortuneBrowser-0.9.9-Windows-x64
           path: FortuneBrowser-Windows-x64.zip
           if-no-files-found: error
           retention-days: 30

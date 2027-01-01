@@ -21,13 +21,14 @@ button{cursor:pointer;transition:background-color .14s ease,border-color .14s ea
 button:hover{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 button:focus-visible,input:focus-visible,select:focus-visible{border-color:var(--accent2)}
 #topline{height:36px;display:flex;align-items:center;gap:5px;padding:4px 8px 2px;overflow:hidden}
-#tablist{display:flex;align-items:center;gap:5px;flex:1;min-width:0;overflow:hidden}
-.tab{display:flex;align-items:center;gap:4px;max-width:210px;min-width:72px;height:29px;padding:2px 4px 2px 9px;background:var(--surface);border:1px solid var(--line);border-radius:8px;flex:0 1 auto}
+#tablist{position:relative;display:flex;align-items:center;gap:5px;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}#tablist::-webkit-scrollbar{display:none}
+.tab{display:flex;align-items:center;gap:4px;max-width:210px;min-width:86px;height:29px;padding:2px 4px 2px 9px;background:var(--surface);border:1px solid var(--line);border-radius:8px;flex:0 0 auto;user-select:none;touch-action:pan-y;will-change:transform}
 .tab.active{background:var(--surface2);border-color:var(--accent)}
-.tab[draggable=true]{cursor:grab}
-.tab.dragging{opacity:.48;cursor:grabbing}
-.tab.drop-before::before,.tab.drop-after::after{content:"";position:absolute;top:4px;bottom:4px;width:2px;border-radius:2px;background:var(--accent2);pointer-events:none}
-.tab.drop-before::before{left:-4px}.tab.drop-after::after{right:-4px}
+.tab{cursor:grab}
+.tab.dragging{opacity:.94;cursor:grabbing;z-index:8;box-shadow:0 9px 22px rgba(0,0,0,.38);border-color:var(--accent2);transition:none!important}
+.tab.drop-before::before,.tab.drop-after::after{content:"";position:absolute;top:2px;bottom:2px;width:3px;border-radius:3px;background:var(--accent2);box-shadow:0 0 8px color-mix(in srgb,var(--accent2) 45%,transparent);pointer-events:none;z-index:9}
+.tab.drop-before::before{left:-5px}.tab.drop-after::after{right:-5px}
+#vpnBtn.open{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent2) 18%,transparent)}
 .tab-title{background:transparent!important;border:0!important;min-width:0;max-width:170px;height:24px;padding:0 2px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .tab-close{width:21px;min-width:21px;height:21px;min-height:21px;padding:0;border-radius:6px;background:transparent;color:var(--muted);font-size:15px;line-height:18px;display:inline-flex;align-items:center;justify-content:center}
 .tab-close:hover{background:var(--danger);color:white;border-color:var(--danger)}
@@ -102,14 +103,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{border-color:var(-
 .entry-actions{display:flex;gap:4px;flex-shrink:0}
 .entry-actions button{min-height:24px;padding:0 7px;font-size:10px}
 .empty-state{font-size:11px;color:var(--muted);padding:10px 4px}
-@media(max-width:600px){.tab{max-width:145px}.tab-title{max-width:105px}.settings-grid{grid-template-columns:125px minmax(130px,1fr)}}
+@media(max-width:600px){.tab{max-width:145px;min-width:76px}.tab-title{max-width:105px}.settings-grid{grid-template-columns:125px minmax(130px,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 .busy::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border:2px solid var(--accent);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
 body.loading::before{content:"";position:fixed;z-index:1000;top:0;left:0;right:0;height:2px;background:var(--line);opacity:.85}
 body.loading::after{content:"";position:fixed;z-index:1001;top:0;left:0;height:2px;width:22%;border-radius:0 2px 2px 0;background:var(--accent2);box-shadow:0 0 7px color-mix(in srgb,var(--accent2) 38%,transparent);animation:nav-sweep 1.45s cubic-bezier(.55,.05,.35,1) infinite;will-change:transform}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes nav-sweep{0%{transform:translateX(-125%)}100%{transform:translateX(570%)}}
-@keyframes tab-settle{from{opacity:.84;transform:translateY(2px)}to{opacity:1;transform:translateY(0)}}
+@keyframes tab-settle{from{opacity:.84;transform:translateY(2px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes tab-dismiss{to{opacity:0;transform:scale(.88) translateY(-4px)}}
 @keyframes panel-settle{from{opacity:.85;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 .permission-settings{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .permission-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
@@ -144,7 +146,7 @@ body.loading::after{content:"";position:fixed;z-index:1001;top:0;left:0;height:2
     <span id="lock">●</span>
     <div id="addressWrap"><input id="address" placeholder="Buscar o escribir dirección" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="addressSuggestions"><div id="addressSuggestions" hidden role="listbox" aria-label="Sugerencias"></div></div>
     <button class="icon-button" onclick="s('panel downloads')" title="Gestor de descargas">⬇</button>
-    <button class="icon-button" id="vpnBtn" title="VPN desactivada" onclick="s('panel','vpn');ipc.postMessage('vpn status')">VPN</button>
+    <button class="icon-button" id="vpnBtn" title="Abrir Proton VPN" aria-label="Abrir Proton VPN" aria-expanded="false" onclick="toggleProtonPopup()">VPN</button>
     <button class="icon-button" onclick="waToggle()" title="WhatsApp"><svg width="17" height="17" fill="#25D366" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg><span id="waBadge"></span></button>
     <button id="shieldButton" onclick="s('panel shield')" title="Ver actividad del bloqueador">🛡 <span id="shieldMini">0</span></button>
   </div>
@@ -274,18 +276,6 @@ body.loading::after{content:"";position:fixed;z-index:1001;top:0;left:0;height:2
       <div class="panel-actions"><button class="secondary" onclick="if(confirm('Se borrarán cookies, caché y datos de sitios. Los marcadores y las descargas se conservarán. ¿Continuar?'))s('clear-data')">Borrar cookies y datos de navegación</button></div>
       <div class="settings-note">El fondo se muestra en las nuevas pestañas. Se aceptan PNG, JPG y WebP de hasta 4 MB. El icono cambia la ventana y la barra de tareas; el icono incrustado dentro del archivo EXE solo cambia al recompilar. Los cambios se guardan automáticamente.</div>
     </section>
-    <section id="vpnPanel" class="panel hidden">
-      <div class="panel-head"><div><div class="panel-title">VPN de Fortune</div><div class="subtle">Solo este navegador</div></div><button class="close-panel" onclick="s('panel')">×</button></div>
-      <p id="vpnText">Desactivada</p>
-      <div class="panel-actions"><button id="vpnSwitch">Activar WARP gratis</button><button class="secondary" onclick="vpnFile.click()">Usar otro .conf</button><input id="vpnFile" type="file" accept=".conf" hidden></div>
-      <div id="vpnFirstUse" class="vpn-first-use" hidden role="dialog" aria-modal="true" aria-labelledby="vpnFirstTitle">
-        <b id="vpnFirstTitle">Activar Cloudflare WARP</b>
-        <p>Fortune creará una identidad WireGuard independiente para este usuario de Windows. La clave privada se guardará cifrada localmente; no se comparte con otros usuarios ni se incluye en el instalador.</p>
-        <p>WARP cifra la conexión hasta la red de Cloudflare, pero no proporciona anonimato ni permite elegir un país. La salida utiliza normalmente el punto de presencia más cercano disponible.</p>
-        <div class="panel-actions"><button class="primary" id="vpnAccept">Aceptar y conectar</button><button class="secondary" id="vpnCancel">Cancelar</button></div>
-        <a href="https://www.cloudflare.com/application/terms/" target="_blank" rel="noreferrer">Condiciones de Cloudflare</a>
-      </div>
-    </section>
     <section id="downloadsPanel" class="panel hidden">
       <div class="panel-head">
         <div><div class="panel-title">Descargas</div><div class="subtle">Archivos guardados en la carpeta Descargas de Windows</div></div>
@@ -317,6 +307,35 @@ body.loading::after{content:"";position:fixed;z-index:1001;top:0;left:0;height:2
 <script src="/theme.js"></script>
 <script>
 const s=(command,args='')=>ipc.postMessage(args ? command+' '+args : command);
+let protonPopupOpen=false;
+const vpnButton=document.getElementById('vpnBtn');
+function protonPopupArgs(){
+  const rect=vpnButton.getBoundingClientRect(),width=Math.min(360,Math.max(240,window.innerWidth-16));
+  const x=Math.max(8,Math.min(window.innerWidth-width-8,rect.right-width));
+  return Math.round(x)+' '+Math.round(rect.bottom+5)+' '+width+' 620';
+}
+function toggleProtonPopup(){
+  protonPopupOpen=!protonPopupOpen;
+  vpnButton.classList.toggle('open',protonPopupOpen);
+  vpnButton.setAttribute('aria-expanded',String(protonPopupOpen));
+  s(protonPopupOpen?'proton-open':'proton-close',protonPopupOpen?protonPopupArgs():'');
+}
+let protonPositionFrame=0;
+function updateProtonPopupPosition(){
+  if(!protonPopupOpen||protonPositionFrame)return;
+  protonPositionFrame=requestAnimationFrame(()=>{
+    protonPositionFrame=0;
+    if(protonPopupOpen)s('proton-position',protonPopupArgs());
+  });
+}
+window.protonPopupClosed=()=>{
+  protonPopupOpen=false;vpnButton.classList.remove('open');vpnButton.setAttribute('aria-expanded','false');
+};
+window.protonPopupError=message=>{
+  window.protonPopupClosed();
+  vpnButton.title=String(message||'No se pudo abrir Proton VPN');
+};
+window.addEventListener('resize',updateProtonPopupPosition);
 const profileButton=document.getElementById('profileButton'),profileNameInput=document.getElementById('profileNameInput'),profilePhotoInput=document.getElementById('profilePhotoInput');
 let profileAvatarData='',profileHasAvatar=false,profileCreating=false,lastProfileListKey='',lastProfileData=null,lastProfileButtonKey='';
 function beginProfileCreate(){
@@ -514,62 +533,115 @@ document.getElementById('iconPicker').addEventListener('change',function(){choos
 findInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(e.shiftKey)s('find-prev');else runFind()}});
 function makeButton(text,fn,className){const el=document.createElement('button');el.textContent=text;el.className=className||'';el.onclick=fn;return el}
 const chips=new Map();
-let draggedTabId=null,ignoreTabClickUntil=0;
+let tabPointerDrag=null,ignoreTabClickUntil=0,lastActiveTabId=null;
 function clearTabDragState(){
   document.querySelectorAll('#tablist .tab').forEach(chip=>chip.classList.remove('dragging','drop-before','drop-after'));
-  draggedTabId=null;
+  if(tabPointerDrag?.chip)tabPointerDrag.chip.style.removeProperty('transform');
+  tabPointerDrag=null;
+}
+function beginTabDrag(event,chip){
+  if(event.button!==0||event.target.closest('.tab-close'))return;
+  const id=Number(chip.dataset.tabId);
+  if(!Number.isInteger(id)||id<0)return;
+  tabPointerDrag={pointerId:event.pointerId,id,chip,startX:event.clientX,startY:event.clientY,active:false,targetId:null,after:false};
+}
+function moveTabDrag(event){
+  const drag=tabPointerDrag;
+  if(!drag||event.pointerId!==drag.pointerId)return;
+  const dx=event.clientX-drag.startX,dy=event.clientY-drag.startY;
+  if(!drag.active){
+    if(Math.hypot(dx,dy)<7)return;
+    if(Math.abs(dy)>Math.abs(dx)*1.25){tabPointerDrag=null;return}
+    drag.active=true;drag.chip.classList.add('dragging');
+    try{drag.chip.setPointerCapture(event.pointerId)}catch{}
+    ignoreTabClickUntil=Date.now()+350;
+  }
+  event.preventDefault();
+  drag.chip.style.transform='translate3d('+dx+'px,0,0)';
+  const list=document.getElementById('tablist'),bounds=list.getBoundingClientRect();
+  if(event.clientX<bounds.left+30)list.scrollLeft-=Math.min(22,Math.max(5,(bounds.left+30-event.clientX)*.45));
+  else if(event.clientX>bounds.right-30)list.scrollLeft+=Math.min(22,Math.max(5,(event.clientX-(bounds.right-30))*.45));
+  let nearest=null,nearestDistance=Infinity;
+  for(const chip of list.querySelectorAll('.tab')){
+    if(chip===drag.chip)continue;
+    const rect=chip.getBoundingClientRect();
+    if(event.clientY<rect.top-8||event.clientY>rect.bottom+8)continue;
+    const distance=Math.abs(event.clientX-(rect.left+rect.width/2));
+    if(distance<nearestDistance){nearest=chip;nearestDistance=distance}
+  }
+  list.querySelectorAll('.tab').forEach(chip=>chip.classList.remove('drop-before','drop-after'));
+  drag.targetId=null;
+  if(nearest){
+    const rect=nearest.getBoundingClientRect();
+    drag.targetId=Number(nearest.dataset.tabId);
+    drag.after=event.clientX>rect.left+rect.width/2;
+    nearest.classList.add(drag.after?'drop-after':'drop-before');
+  }
+}
+function endTabDrag(event){
+  const drag=tabPointerDrag;
+  if(!drag||event.pointerId!==drag.pointerId)return;
+  const shouldMove=drag.active&&drag.targetId!==null&&drag.targetId!==drag.id;
+  const command=shouldMove?String(drag.id)+' '+String(drag.targetId)+' '+(drag.after?'after':'before'):'';
+  if(drag.active)ignoreTabClickUntil=Date.now()+320;
+  clearTabDragState();
+  if(shouldMove)s('tab-move',command);
+}
+function cancelTabDrag(event){
+  if(tabPointerDrag&&event.pointerId===tabPointerDrag.pointerId)clearTabDragState();
 }
 function renderTabs(items,current){
   const list=document.getElementById('tablist');
+  const before=new Map(Array.from(list.children).filter(chip=>chip.classList.contains('tab')).map(chip=>[chip,chip.getBoundingClientRect()]));
   const live=new Set();
   items.forEach((tab,index)=>{
     live.add(tab.id);
     let c=chips.get(tab.id);
     if(!c){
-      const chip=document.createElement('div');chip.draggable=true;
-      const title=makeButton('',null,'tab-title'),close=makeButton('×',null,'tab-close');close.title='Cerrar pestaña';title.draggable=true;close.draggable=false;
+      const chip=document.createElement('div');chip.draggable=false;chip.setAttribute('role','presentation');
+      const title=makeButton('',null,'tab-title'),close=makeButton('×',null,'tab-close');close.title='Cerrar pestaña';title.draggable=false;close.draggable=false;
       close.onclick=e=>{e.stopPropagation();s('close',String(tab.id))};
-      chip.addEventListener('dragstart',event=>{
-        const tabId=Number(chip.dataset.tabId);
-        if(!Number.isInteger(tabId)||tabId<0){event.preventDefault();return}
-        draggedTabId=tabId;
-        if(event.dataTransfer){event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',String(draggedTabId))}
-        chip.classList.add('dragging');
-      });
-      chip.addEventListener('dragover',event=>{
-        if(draggedTabId===null||draggedTabId===Number(chip.dataset.tabId))return;
-        event.preventDefault();
-        const rect=chip.getBoundingClientRect(),after=event.clientX>rect.left+rect.width/2;
-        chip.classList.toggle('drop-before',!after);chip.classList.toggle('drop-after',after);
-        if(event.dataTransfer)event.dataTransfer.dropEffect='move';
-      });
-      chip.addEventListener('dragleave',()=>chip.classList.remove('drop-before','drop-after'));
-      chip.addEventListener('drop',event=>{
-        event.preventDefault();
-        const rawFrom=event.dataTransfer?.getData('text/plain');
-        const from=rawFrom!==undefined&&rawFrom!==''?Number(rawFrom):draggedTabId;
-        const target=Number(chip.dataset.tabId);
-        const rect=chip.getBoundingClientRect(),after=event.clientX>rect.left+rect.width/2;
-        if(Number.isInteger(from)&&from>=0&&Number.isInteger(target)&&target>=0&&from!==target){ignoreTabClickUntil=Date.now()+180;s('tab-move',`${from} ${target} ${after?'after':'before'}`)}
-        clearTabDragState();
-      });
-      chip.addEventListener('dragend',()=>{ignoreTabClickUntil=Date.now()+180;clearTabDragState()});
+      chip.addEventListener('pointerdown',event=>beginTabDrag(event,chip));
+      chip.addEventListener('pointermove',moveTabDrag);
+      chip.addEventListener('pointerup',endTabDrag);
+      chip.addEventListener('pointercancel',cancelTabDrag);
+      chip.addEventListener('lostpointercapture',event=>{if(tabPointerDrag&&event.pointerId===tabPointerDrag.pointerId)clearTabDragState()});
       chip.append(title,close);c={chip,title,close};chips.set(tab.id,c);
       chip.classList.add('tab','enter');chip.addEventListener('animationend',()=>chip.classList.remove('enter'),{once:true});
     }
     c.chip.dataset.tabId=String(tab.id);
     c.chip.classList.add('tab');c.chip.classList.toggle('active',index===current);
+    c.title.setAttribute('aria-label','Cambiar a '+(tab.title||'Nueva pestaña'));
     c.title.onclick=()=>{if(Date.now()<ignoreTabClickUntil)return;s('tab',String(index))};
-    const text=tab.title||'Nueva pestaña';
-    if(c.title.textContent!==text)c.title.textContent=text;
+    const title=tab.title||'Nueva pestaña';
+    if(c.title.textContent!==title)c.title.textContent=title;
     c.title.title=tab.title||tab.url||'Nueva pestaña';
     c.title.classList.toggle('busy',busy.includes(tab.id));
     c.close.hidden=items.length<2;
     if(list.children[index]!==c.chip)list.insertBefore(c.chip,list.children[index]||null);
   });
-  for(const[id,c]of chips)if(!live.has(id)){c.chip.remove();chips.delete(id)}
+  for(const[id,c]of chips){
+    if(live.has(id))continue;
+    const chip=c.chip,rect=chip.getBoundingClientRect(),parent=list.getBoundingClientRect();
+    chips.delete(id);
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){chip.remove();continue}
+    chip.style.position='absolute';chip.style.left=(rect.left-parent.left+list.scrollLeft)+'px';chip.style.top=(rect.top-parent.top)+'px';chip.style.width=rect.width+'px';chip.style.margin='0';chip.style.zIndex='10';chip.style.pointerEvents='none';
+    const animation=chip.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.86) translateY(-5px)'}],{duration:145,easing:'ease-out'});
+    animation.onfinish=()=>chip.remove();
+  }
+  if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    for(const chip of list.querySelectorAll('.tab')){
+      const first=before.get(chip);if(!first)continue;
+      const last=chip.getBoundingClientRect(),dx=first.left-last.left;
+      if(Math.abs(dx)>1)chip.animate([{transform:'translate3d('+dx+'px,0,0)'},{transform:'translate3d(0,0,0)'}],{duration:225,easing:'cubic-bezier(.2,.8,.2,1)'});
+    }
+  }
+  const activeId=items[current]?.id??null;
+  if(activeId!==lastActiveTabId&&activeId!==null&&!tabPointerDrag){
+    chips.get(activeId)?.chip.scrollIntoView({block:'nearest',inline:'nearest',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  }
+  lastActiveTabId=activeId;
 }
-
 function renderActivity(entries){
   const box=document.getElementById('activity');box.replaceChildren();
   if(!entries||entries.length===0){const empty=document.createElement('div');empty.className='subtle';empty.textContent='Todavía no hay recursos bloqueados en esta navegación.';box.appendChild(empty);return}
@@ -712,7 +784,6 @@ function render(data){
     document.getElementById('settingsPanel').classList.toggle('hidden',panel!=='settings');
     document.getElementById('profilePanel').classList.toggle('hidden',panel!=='profile');
     document.getElementById('downloadsPanel').classList.toggle('hidden',panel!=='downloads');
-    document.getElementById('vpnPanel').classList.toggle('hidden',panel!=='vpn');
     document.getElementById('bookmarksPanel').classList.toggle('hidden',panel!=='bookmarks');
     document.getElementById('historyPanel').classList.toggle('hidden',panel!=='history');
     if(panel==='find'&&document.activeElement!==findInput)findInput.focus();
@@ -898,8 +969,8 @@ body.fs #wa,body.fs #waImageViewer{top:0}
 html.theming *{transition:background-color .25s ease,color .25s ease,border-color .25s ease!important}
 @media(prefers-reduced-motion:reduce){html.theming *{transition:none!important}}
 </style>
-<style>.vpn-first-use{padding:10px;margin-top:9px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);font-size:11px}.vpn-first-use p{line-height:1.45;color:var(--muted)}.vpn-first-use a{font-size:10px;color:var(--accent2)}#vpnBtn{font:700 10px sans-serif;width:auto;padding:0 7px;opacity:.6}#vpnBtn.connected{opacity:1;background:#1f7a4d;color:#fff}#vpnBtn.connecting{opacity:1;background:#8a6d1f;color:#fff}#vpnBtn.error{opacity:1;background:#9b2c3a;color:#fff}
-#waPermBox{position:fixed;left:8px;top:122px;z-index:60;padding:10px;background:var(--surface2);border:1px solid var(--line);border-radius:10px;display:grid;gap:6px}#waPermBox[hidden]{display:none}</style>
+<style>#waPermBox{position:fixed;left:8px;top:122px;z-index:60;padding:10px;background:var(--surface2);border:1px solid var(--line);border-radius:10px;display:grid;gap:6px}#waPermBox[hidden]{display:none}</style>
+
 <div id="waPermBox" hidden><b>Permisos de WhatsApp</b>
 <div>Micrófono <button data-p="microphone allow">Permitir</button> <button data-p="microphone deny">Bloquear</button></div>
 <div>Avisos <button data-p="notifications allow">Permitir</button> <button data-p="notifications deny">Bloquear</button></div><small id="waPermMsg"></small></div>
@@ -907,22 +978,7 @@ html.theming *{transition:background-color .25s ease,color .25s ease,border-colo
 waPerm.onclick=()=>waPermBox.hidden=!waPermBox.hidden;
 for(const b of waPermBox.querySelectorAll('button'))b.onclick=()=>{s('permission-internal',b.dataset.p);waPermMsg.textContent='Guardado. Vuelve a pulsar 🎤.'};
 new MutationObserver(()=>{if(document.getElementById('wa').hidden)waPermBox.hidden=true}).observe(document.getElementById('wa'),{attributes:true});
-let vpnState='off',vpnHasProfile=false;
-function setVpn(v){vpnState=v.state;vpnHasProfile=!!v.profile;vpnBtn.className='icon-button '+v.state;const names={off:'Desactivada',connecting:'Conectando…',connected:'Protegido',disconnecting:'Desconectando…',error:'Conexión fallida · tráfico bloqueado'};
-  vpnBtn.title='VPN: '+names[v.state];
-  const firstUse=v.state==='off'&&!vpnHasProfile?' · Fortune configurará WARP automáticamente; no necesitas importar un .conf':'';
-  vpnText.textContent=names[v.state]+(v.ip?' · IP '+v.ip+' · '+v.server:'')+(v.error?' · '+v.error:'')+firstUse;
-  vpnSwitch.textContent=v.state==='off'?(vpnHasProfile?'Conectar':'Activar WARP gratis'):(v.state==='error'?'Desconectar y recuperar Internet':'Desactivar');
-  vpnSwitch.disabled=v.state==='connecting'||v.state==='disconnecting';}
-function vpnKeep(){}
-vpnSwitch.onclick=()=>{
-  if(vpnState!=='off'){ipc.postMessage('vpn disconnect');return;}
-  if(!vpnHasProfile){document.getElementById('vpnFirstUse').hidden=false;document.getElementById('vpnAccept').focus();return;}
-  ipc.postMessage('vpn connect');
-};
-document.getElementById('vpnAccept').onclick=()=>{document.getElementById('vpnFirstUse').hidden=true;ipc.postMessage('vpn connect')};
-document.getElementById('vpnCancel').onclick=()=>{document.getElementById('vpnFirstUse').hidden=true};
-vpnFile.onchange=async()=>{const f=vpnFile.files[0];if(f&&f.size<8192)ipc.postMessage('vpn import '+await f.text());vpnFile.value=''};
+
 </script>
 <style>.busy::before{animation-delay:var(--sd,0ms)}html.noanim *,html.noanim *::before,html.noanim *::after{animation:none!important;transition:none!important}</style>
 <script>
