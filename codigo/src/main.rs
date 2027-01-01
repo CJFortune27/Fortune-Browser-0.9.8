@@ -1528,6 +1528,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
                     match command {
                         "proton-open" | "proton-position" => {
+                            let should_focus = command == "proton-open";
                             let bounds = proton_popup_bounds(&window, argument);
                             if proton_popup.is_none() {
                                 // La barra ya creó el entorno con extensiones habilitadas.
@@ -1588,8 +1589,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             }
                             if let Some(view) = proton_popup.as_ref() {
                                 let _ = view.set_bounds(bounds);
-                                let _ = view.set_visible(true);
-                                let _ = view.focus();
+                                if should_focus {
+                                    let _ = view.set_visible(true);
+                                    let _ = view.focus();
+                                }
                             }
                         }
                         "proton-close" => {
