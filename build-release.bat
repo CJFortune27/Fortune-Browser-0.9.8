@@ -56,7 +56,7 @@ copy /Y "%~dp0LEEME.txt" "%~dp0dist\FortuneBrowser-win64\LEEME.txt" >nul || goto
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Compress-Archive -Path '%~dp0dist\FortuneBrowser-win64\*' -DestinationPath '%~dp0dist\FortuneBrowser-Windows-x64.zip' -Force" || goto package_error
 
 echo.
-echo Fortune Browser 0.9.8 se compilo y empaqueto correctamente.
+echo Fortune Browser 0.9.9 se compilo y empaqueto correctamente.
 echo Ejecutable: %~dp0FortuneBrowser.exe
 echo ZIP portable: %~dp0dist\FortuneBrowser-Windows-x64.zip
 echo Conserva la carpeta completa junto al ejecutable.
