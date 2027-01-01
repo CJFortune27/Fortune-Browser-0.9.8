@@ -320,7 +320,14 @@ function toggleProtonPopup(){
   vpnButton.setAttribute('aria-expanded',String(protonPopupOpen));
   s(protonPopupOpen?'proton-open':'proton-close',protonPopupOpen?protonPopupArgs():'');
 }
-function updateProtonPopupPosition(){if(protonPopupOpen)s('proton-position',protonPopupArgs())}
+let protonPositionFrame=0;
+function updateProtonPopupPosition(){
+  if(!protonPopupOpen||protonPositionFrame)return;
+  protonPositionFrame=requestAnimationFrame(()=>{
+    protonPositionFrame=0;
+    if(protonPopupOpen)s('proton-position',protonPopupArgs());
+  });
+}
 window.protonPopupClosed=()=>{
   protonPopupOpen=false;vpnButton.classList.remove('open');vpnButton.setAttribute('aria-expanded','false');
 };
