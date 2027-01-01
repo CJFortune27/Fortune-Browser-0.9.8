@@ -1110,7 +1110,7 @@ const YT_SKIP: &str = r#"if(!window.__fy){window.__fy=1;document.addEventListene
 fn proton_popup_bounds(window: &Window, argument: &str) -> Rect {
     let values: Vec<f64> = argument.split_whitespace()
         .filter_map(|value| value.parse::<f64>().ok()).collect();
-    let size = window.inner_size().to_logical(window.scale_factor());
+    let size: LogicalSize<f64> = window.inner_size().to_logical(window.scale_factor());
     let width = 360.0_f64.min((size.width - 16.0).max(220.0));
     let requested_x = values.first().copied().unwrap_or(size.width - width - 8.0);
     let requested_y = values.get(1).copied().unwrap_or(BAR - 4.0);
@@ -1254,6 +1254,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut fullscreen: Option<bool> = None;
     let proxy = events.create_proxy();
     let permission_proxy = proxy.clone();
+    // Conserva una copia para los callbacks del desplegable fuera de make_tab.
+    let proton_popup_proxy = proxy.clone();
     let shared_state = state.clone();
     let shared_downloads = downloads.clone();
     let shared_preferences = preferences.clone();
@@ -1533,7 +1535,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             if proton_popup.is_none() {
                                 // La barra ya creó el entorno con extensiones habilitadas.
                                 // Compartirlo evita otra sesión y conserva el login de Proton.
-                                let popup_open_proxy = proxy.clone();
+                                let popup_open_proxy = proton_popup_proxy.clone();
                                 match WebViewBuilder::new()
                                     .with_environment(bar.environment())
                                     .with_browser_extensions_enabled(true)
@@ -1545,8 +1547,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                     .build_as_child(&window)
                                 {
                                     Ok(view) => {
-                                        let focus_proxy = proxy.clone();
-                                        let key_proxy = proxy.clone();
+                                        let focus_proxy = proton_popup_proxy.clone();
+                                        let key_proxy = proton_popup_proxy.clone();
                                         unsafe {
                                             let controller = view.controller();
                                             let mut focus_token = Default::default();
