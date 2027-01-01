@@ -13,7 +13,7 @@ use tao::{
     window::{Fullscreen, Icon, Window, WindowBuilder},
 };
 use url::{form_urlencoded, Url};
-use webview2_com::{BytesReceivedChangedEventHandler, DownloadStartingEventHandler, SetPermissionStateCompletedHandler, Microsoft::Web::WebView2::Win32::*};
+use webview2_com::{AcceleratorKeyPressedEventHandler, FocusChangedEventHandler, BytesReceivedChangedEventHandler, DownloadStartingEventHandler, SetPermissionStateCompletedHandler, Microsoft::Web::WebView2::Win32::*};
 use windows_core::{Interface, PCWSTR, PWSTR};
 use wry::{WebViewBuilderExtWindows, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder, WebViewExtWindows};
 
@@ -21,6 +21,7 @@ const BAR: f64 = 78.0;
 const EXPANDED_BAR: f64 = 300.0;
 const NEW_TAB_URL: &str = "fortune://newtab";
 const MAX_WALLPAPER_DATA_URL: usize = 6 * 1024 * 1024;
+const PROTON_POPUP_URL: &str = "chrome-extension://jplgfhpmjnbigmhklmmbgecoobifkmpa/popup.html";
 
 #[derive(Clone)]
 struct Preferences {
@@ -498,6 +499,7 @@ enum Msg {
     PopupClose(u32),
     DialogDone(bool, String),
     Wa(String),
+    ProtonLostFocus,
     Ui(String),
     Url(u32, String),
     Title(u32, String),
@@ -1105,6 +1107,23 @@ fn update_bounds(window: &Window, bar: &WebView, tabs: &[Tab], current: usize, e
 // Solo actúa mientras se reproduce un anuncio; sin temporizadores.
 const YT_SKIP: &str = r#"if(!window.__fy){window.__fy=1;document.addEventListener('timeupdate',e=>{const v=e.target;if(!v.closest('.ad-showing'))return;document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern')?.click();if(isFinite(v.duration))v.currentTime=v.duration},true)}"#;
 
+fn proton_popup_bounds(window: &Window, argument: &str) -> Rect {
+    let values: Vec<f64> = argument.split_whitespace()
+        .filter_map(|value| value.parse::<f64>().ok()).collect();
+    let size = window.inner_size().to_logical(window.scale_factor());
+    let width = 360.0_f64.min((size.width - 16.0).max(220.0));
+    let requested_x = values.first().copied().unwrap_or(size.width - width - 8.0);
+    let requested_y = values.get(1).copied().unwrap_or(BAR - 4.0);
+    let x = requested_x.clamp(8.0, (size.width - width - 8.0).max(8.0));
+    let y = requested_y.clamp(8.0, (size.height - 180.0).max(8.0));
+    // La extensión puede crecer hasta 620 DIP, pero nunca sale del área cliente.
+    let height = 620.0_f64.min((size.height - y - 8.0).max(180.0));
+    Rect {
+        position: LogicalPosition::new(x, y).into(),
+        size: LogicalSize::new(width, height).into(),
+    }
+}
+
 fn tab_record(tab: &Tab) -> serde_json::Value {
     serde_json::json!({
         "id": tab.id,
@@ -1228,6 +1247,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let native_proxy = events.create_proxy();
     let mut windows = win::Windows::default();
+    // Vista WebView2 flotante, alojada dentro de la ventana principal como desplegable.
+    // Reutiliza el entorno/perfil que ya tiene instalada la extensión Proton.
+    let mut proton_popup: Option<WebView> = None;
     // Some(estaba_maximizada) mientras se está en pantalla completa.
     let mut fullscreen: Option<bool> = None;
     let proxy = events.create_proxy();
@@ -1493,13 +1515,82 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     last_shield_refresh = Instant::now();
                 }
                 Msg::Wa(js) => { let _ = bar.evaluate_script(&js); return; }
+                Msg::ProtonLostFocus => {
+                    if let Some(view) = proton_popup.as_ref() {
+                        let _ = view.set_visible(false);
+                    }
+                    let _ = bar.evaluate_script("window.protonPopupClosed()");
+                }
                 Msg::Ui(message) => {
                     let (command, argument) = message.split_once(' ').unwrap_or((&message, ""));
                     let mut layout_changed = false;
                     let current_url = tabs[current].url.clone();
 
                     match command {
-                        "proton" => { let _ = native_proxy.send_event(Msg::Open("chrome-extension://jplgfhpmjnbigmhklmmbgecoobifkmpa/popup.html".into())); }
+                        "proton-open" | "proton-position" => {
+                            let bounds = proton_popup_bounds(&window, argument);
+                            if proton_popup.is_none() {
+                                // La barra ya creó el entorno con extensiones habilitadas.
+                                // Compartirlo evita otra sesión y conserva el login de Proton.
+                                match WebViewBuilder::new()
+                                    .with_environment(bar.environment())
+                                    .with_bounds(bounds)
+                                    .build_as_child(&window)
+                                {
+                                    Ok(view) => {
+                                        let focus_proxy = proxy.clone();
+                                        let key_proxy = proxy.clone();
+                                        unsafe {
+                                            let controller = view.controller();
+                                            let mut focus_token = Default::default();
+                                            let focus_handler = FocusChangedEventHandler::create(Box::new(move |_, _| {
+                                                let _ = focus_proxy.send_event(Msg::ProtonLostFocus);
+                                                Ok(())
+                                            }));
+                                            let _ = controller.add_LostFocus(&focus_handler, &mut focus_token);
+
+                                            let mut key_token = Default::default();
+                                            let key_handler = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+                                                let Some(args) = args else { return Ok(()) };
+                                                let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
+                                                let mut key = 0u32;
+                                                unsafe {
+                                                    args.KeyEventKind(&mut kind)?;
+                                                    args.VirtualKey(&mut key)?;
+                                                }
+                                                if kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && key == 0x1B {
+                                                    unsafe { args.SetHandled(true)?; }
+                                                    let _ = key_proxy.send_event(Msg::ProtonLostFocus);
+                                                }
+                                                Ok(())
+                                            }));
+                                            let _ = controller.add_AcceleratorKeyPressed(&key_handler, &mut key_token);
+                                        }
+                                        if let Err(error) = view.load_url(PROTON_POPUP_URL) {
+                                            let message = serde_json::to_string(&format!("No se pudo cargar Proton VPN: {error}"))
+                                                .unwrap_or_else(|_| "\"No se pudo cargar Proton VPN\"".into());
+                                            let _ = bar.evaluate_script(&format!("window.protonPopupError({message})"));
+                                        }
+                                        proton_popup = Some(view);
+                                    }
+                                    Err(error) => {
+                                        let message = serde_json::to_string(&format!("No se pudo abrir Proton VPN: {error}"))
+                                            .unwrap_or_else(|_| "\"No se pudo abrir Proton VPN\"".into());
+                                        let _ = bar.evaluate_script(&format!("window.protonPopupError({message})"));
+                                    }
+                                }
+                            }
+                            if let Some(view) = proton_popup.as_ref() {
+                                let _ = view.set_bounds(bounds);
+                                let _ = view.set_visible(true);
+                                let _ = view.focus();
+                            }
+                        }
+                        "proton-close" => {
+                            if let Some(view) = proton_popup.as_ref() {
+                                let _ = view.set_visible(false);
+                            }
+                        }
                         "exitfs" => { let _ = native_proxy.send_event(Msg::ExitFullscreen); }
                         "suggest" => {
                             let request = serde_json::from_str::<serde_json::Value>(argument).unwrap_or(serde_json::Value::Null);
